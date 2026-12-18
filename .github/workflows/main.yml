@@ -1,0 +1,68 @@
+name: Build Android APK (v1.0.18)
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tải mã nguồn Repository
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cài đặt Java 17 (cho Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Gom tệp ứng dụng vào thư mục www
+        run: |
+          mkdir -p www
+          cp index.html www/
+          [ -f manifest.json ] && cp manifest.json www/ || true
+          [ -f sw.js ] && cp sw.js www/ || true
+          [ -d icons ] && cp -r icons www/ || true
+
+      - name: Khởi tạo Capacitor & dự án Android
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "QL Sản Phẩm" "vn.io.linhkienpinthapmuoi.app" --web-dir=www
+          npx cap add android
+          npx cap copy android
+
+      - name: Gắn Icon ứng dụng (nếu có icons/ic_launcher_512.png)
+        run: |
+          if [ -f icons/ic_launcher_512.png ] && command -v convert >/dev/null 2>&1; then
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+            for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+              dpi="${pair%%:*}"
+              sz="${pair##*:}"
+              dir="android/app/src/main/res/mipmap-$dpi"
+              if [ -d "$dir" ]; then
+                convert icons/ic_launcher_512.png -resize "${sz}x${sz}" "$dir/ic_launcher.png"
+                convert icons/ic_launcher_512.png -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
+              fi
+            done
+          fi
+
+      - name: Biên dịch file APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../QuanLyThemSanPham-v1.0.18.apk
+
+      - name: Xuất file APK để tải về
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuanLyThemSanPham-v1.0.18-APK
+          path: QuanLyThemSanPham-v1.0.18.apk
