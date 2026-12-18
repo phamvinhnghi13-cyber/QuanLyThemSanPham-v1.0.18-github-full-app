@@ -55,10 +55,17 @@ jobs:
           fi
 
       - name: Biên dịch file APK
+        env:
+          GRADLE_OPTS: "-Djava.net.preferIPv4Stack=true -Xmx2048m"
         run: |
           cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          if curl -4 -fSL --retry 5 --retry-delay 5 https://services.gradle.org/distributions/gradle-8.2.1-bin.zip -o /tmp/gradle.zip; then
+            unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
+            /tmp/gradle-dist/gradle-8.2.1/bin/gradle assembleDebug --no-daemon
+          else
+            echo "Không tải được từ services.gradle.org, chuyển sang Gradle cài sẵn trên máy chủ..."
+            gradle assembleDebug --no-daemon
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk ../QuanLyThemSanPham-v1.0.18.apk
 
       - name: Xuất file APK để tải về
